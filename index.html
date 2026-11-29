@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>16安扛几样</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f1efe9; color: #222; line-height: 1.6; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 14px 40px; }
+  h1 { font-size: 26px; letter-spacing: 1px; }
+  .lead { color: #555; font-size: 14px; margin: 4px 0 14px; }
+  .card { background: #fff; border-radius: 8px; padding: 14px; border: 1px solid #d8d3c6; margin-bottom: 14px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+  label { font-size: 12px; color: #555; display: block; overflow-wrap: anywhere; margin-bottom: 3px; }
+  input, textarea { font: inherit; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #bdb6a6; border-radius: 6px; background: #fff; }
+  textarea { resize: vertical; line-height: 1.7; font-family: ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace; font-size: 13px; }
+  #circuits { min-height: 130px; } #devices { min-height: 220px; }
+  .bad { border-color: #b3261e !important; background: #fdeeed !important; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 6px; border: 1px solid #3a3a3a; background: #3a3a3a; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #3a3a3a; } button.on { background: #3a3a3a; color: #fff; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .err { display: none; background: #fdeeed; border: 1px solid #ecb8b3; color: #8c1d16; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  .muted { color: #666; font-size: 12px; overflow-wrap: anywhere; }
+  .inputs { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; }
+  .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  #big { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  #big.ok { color: #2f6b3a; } #big.no { color: #8c1d16; }
+  #facts { margin: 10px 0 0 18px; font-size: 13px; } #facts li { margin: 3px 0; overflow-wrap: anywhere; }
+  .cmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .cmp > div { border: 1px solid #d8d3c6; border-radius: 6px; padding: 10px; min-width: 0; cursor: pointer; }
+  .cmp > div.on { border: 2px solid #3a3a3a; background: #faf8f2; }
+  .cmp h3 { font-size: 14px; } .cmp .n { font-size: 24px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; } .cmp .n.g { color: #2f6b3a; } .cmp .n.r { color: #b3261e; }
+  .cmp p { font-size: 12px; color: #555; overflow-wrap: anywhere; }
+  .chart { overflow-x: auto; } .chart svg { display: block; min-width: 640px; width: 100%; height: auto; }
+  .tbl { overflow-x: auto; } table.t { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 640px; }
+  table.t th, table.t td { border-bottom: 1px solid #ebe7dc; padding: 5px 6px; text-align: left; white-space: nowrap; }
+  table.t th { font-weight: 500; color: #666; } td.late { color: #b3261e; font-weight: 600; } td.moved { color: #9a5b00; font-weight: 600; }
+  .sug { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; } .sug span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sug button { flex: none; }
+  @media (max-width: 760px) { h1 { font-size: 22px; } .inputs, .cmp { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>16安扛几样</h1>
+  <p class="lead">晚饭那会儿电磁炉、电水壶、热水器一起开，空开「啪」一下跳了。把家里每一路空开和要开的电器填进来，这页按分钟画出每一路的用电，标出几点几分哪一路超，再排一个「谁晚几分钟开」就不超的顺序。</p>
+
+  <div class="card">
+    <div class="inputs">
+      <div>
+        <div class="nums">
+          <div><label for="volt">电压（伏）</label><input id="volt" inputmode="numeric"></div>
+          <div><label for="margin">上限 %</label><input id="margin" inputmode="numeric"></div>
+          <div><label for="main">总闸（安）</label><input id="main" inputmode="numeric"></div>
+        </div>
+        <label for="circuits">每一路空开，每行「名字 额定电流」，看配电箱里每个开关上的 C16、C20</label>
+        <textarea id="circuits" spellcheck="false"></textarea>
+        <p class="muted">总闸写 0 或空着就不管总闸。上限想留余量就把 % 改成 80。</p>
+      </div>
+      <div>
+        <label for="devices">电器，每行「名字 瓦数 接哪一路 几点开 开几分钟 最多能晚几分钟」。最后一项不写就是不能晚（比如已经在煮的饭）。最多 12 样，能晚的最多 8 样。</label>
+        <textarea id="devices" spellcheck="false"></textarea>
+        <div class="row" id="presets"></div>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:8px">默认例子是虚构的一户人家晚饭时段，瓦数是常见铭牌量级，不代表任何品牌。# 开头的行不算。</p>
+  </div>
+
+  <div class="err" id="error"></div>
+
+  <div id="out">
+    <div class="card">
+      <h2>结论</h2>
+      <div id="big"></div>
+      <div class="cmp" id="cmp"></div>
+      <ul id="facts"></ul>
+    </div>
+
+    <div class="card">
+      <h2>按分钟看每一路</h2>
+      <div class="row" id="tabs" style="margin-top:0"></div>
+      <p class="muted" style="margin:6px 0">上面每样电器一条，什么时候开着；下面每一路一块，灰色是用电瓦数、红虚线是上限，超的那几分钟涂红。也可以点结论里的三张卡切换。</p>
+      <div class="chart" id="chart"></div>
+    </div>
+
+    <div class="card">
+      <h2>每样电器几点开</h2>
+      <div class="tbl"><table class="t" id="tbl"></table></div>
+      <p class="muted" style="margin-top:6px">橙色是要晚开的；红色是先来先开要等的比它最多能晚的还久。屏幕窄时可以左右滑。</p>
+    </div>
+
+    <div class="card" id="sugCard">
+      <h2>改一处试试（点了直接改上面的电器列表）</h2>
+      <div id="sugs"></div>
+    </div>
+
+    <div class="card">
+      <h2>带走</h2>
+      <div class="row">
+        <button id="dlPNG">结果卡 PNG</button><button id="dlCSV" class="ghost">开机时刻 CSV</button><button id="dlMD" class="ghost">说明 MD</button><button id="dlJSON" class="ghost">备份 JSON</button>
+        <button id="reset" class="ghost">恢复默认</button>
+      </div>
+      <p class="muted" style="margin-top:8px">填的内容只存在这台设备的浏览器里，刷新后还在；不会上传。</p>
+    </div>
+
+    <div class="card">
+      <h2>这页怎么算的、不管什么</h2>
+      <p class="muted">电流 = 铭牌瓦数 ÷ 电压，同一路上同一分钟开着的电器瓦数加起来，超过「额定电流 × 电压 × 百分比」就算这一路超；总闸看全屋加起来。时间按整分钟，一样电器从开的那一分钟起连续开着。照原计划：谁都不等。先来先开：按想开的时刻排队，到点开了不超就开，会超就等到不超。最少等待：每样只在「最多能晚几分钟」之内挪，让每一分钟每一路和总闸都不超，等的分钟数加起来最少（一样少时，晚开的电器件数最少），用完整搜索求出，是精确最优。<br>不管的：电机类电器的功率因数和启动冲击电流、电磁炉换档和空调变频造成的功率变化、热水器保温时的间歇加热、空开的脱扣时间曲线（稍超一点通常不会马上跳）、电线粗细、漏电保护。这页不是电工检测，常跳闸或空开发烫请找电工。</p>
+    </div>
+  </div>
+</div>
+
+  <script>
+/* 16安扛几样 · 计算核心（浏览器挂 window.AppCore，Node 用 module.exports）
+ * 场景：晚饭前后厨房、卫生间几样大功率电器挤在同一段时间开，同一路空开（比如 16 安）或总闸扛不住。
+ * 输入：电压、按额定的百分之几算上限、总闸额定电流、每一路的名字与额定电流、每样电器（瓦数、在哪一路、想几点开、开多久、最多能晚几分钟）。
+ * 电流 = 铭牌功率 ÷ 电压（按纯阻性算，不管功率因数与电机启动冲击电流）。上限 = 额定电流 × 电压 × 百分比。
+ * 内部全部用整数比较：Σ瓦数 × 100 ≤ 额定安 × 电压 × 百分比，避免浮点误差。时间按整分钟。
+ * 三种开法：
+ *   ① 照原计划：谁都不等，看哪一路、几点几分超；
+ *   ② 先来先开：按想开的时刻先后（同时刻按列表顺序），每样到点能开就开，开了会超就等到不超为止（可能超过它最多能晚的分钟数）；
+ *   ③ 最少等待：在「每样最多晚几分钟」之内，让所有时刻每一路和总闸都不超，且等待分钟数加起来最少（并列时等的电器件数最少）。
+ *      精确求解：任何可行开法都能把每样往前挪到「想开的时刻」或「别的电器刚关的那一分钟」而不变差（左移论证），
+ *      这样的开法都能用「按开始时刻排好的顺序逐个放到最早可行时刻」生成，于是对顺序做带剪枝的深度搜索即可。
+ * 不管：电器自己的功率波动（电磁炉档位、空调变频、热水器保温间歇）、启动冲击电流、空开的热脱扣时间曲线、线径、漏电保护。
+ * 默认数据是虚构的一户人家晚饭时段，不代表任何品牌电器的实际功率。 */
+(function (root) {
+  'use strict';
+  const MAX_DEV = 12, MAX_MOVE = 8, MAX_CIR = 6, MAX_SLACK = 180, MAX_DUR = 480;
+  const DEFAULT = {
+    volt: '220', margin: '100', main: '40',
+    circuits: ['厨房 16', '卫生间 16', '卧室客厅 16', '空调 20'].join('\n'),
+    devices: [
+      '电饭煲 800 厨房 17:30 50 0',
+      '电磁炉 2100 厨房 18:00 25 15',
+      '电水壶 1800 厨房 18:05 6 30',
+      '微波炉 1200 厨房 18:15 4 20',
+      '电热水器 3000 卫生间 18:00 50 60',
+      '空调 1500 空调 17:30 150 0',
+      '电暖器 2000 卧室客厅 18:30 60 30',
+      '洗碗机 1800 厨房 18:40 60 60',
+      '吹风机 1600 卫生间 19:30 10 15',
+    ].join('\n'),
+  };
+  const PRESETS = [
+    ['晚饭时段（默认，虚构）', DEFAULT],
+    ['出租屋只有一路 16 安', { volt: '220', margin: '100', main: '0', circuits: '整屋 16', devices: ['电磁炉 2100 整屋 19:00 20 10', '电水壶 1800 整屋 19:00 5 10', '电暖器 2000 整屋 19:00 120 0', '吹风机 1200 整屋 19:10 10 10'].join('\n') }],
+    ['早上赶时间，留 80% 余量', { volt: '220', margin: '80', main: '32', circuits: ['厨房 16', '卫生间 16', '插座 16'].join('\n'), devices: ['电水壶 1800 厨房 7:00 5 10', '烤面包机 900 厨房 7:00 4 10', '豆浆机 1000 厨房 7:02 20 10', '电热水器 2500 卫生间 6:40 40 0', '吹风机 1600 卫生间 7:10 8 15', '挂烫机 1500 插座 7:15 10 10'].join('\n') }],
+  ];
+  const FIELDS = ['volt', 'margin', 'main', 'circuits', 'devices'];
+
+  /* —— 格式化 —— */
+  const group = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const hm = (m) => { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+  const amp = (w, V) => (Math.round(w / V * 10) / 10).toFixed(1);
+
+  /* —— 解析 —— */
+  const SEP = /[\s,，、;；|]+/;
+  function str(v) { return v == null || typeof v === 'object' ? '' : String(v); }
+  function intField(s, k, lo, hi, label, unit, errs, allowEmpty) {
+    const t = str(s[k]).trim();
+    if (!t && allowEmpty) return 0;
+    if (!/^\d{1,5}$/.test(t)) { errs.push({ field: k, msg: label + '要写整数' + (unit ? '（' + unit + '）' : '') }); return null; }
+    const v = parseInt(t, 10);
+    if (v < lo || v > hi) { errs.push({ field: k, msg: label + '在 ' + lo + '–' + hi + (unit || '') + ' 之间' }); return null; }
+    return v;
+  }
+  function parseCircuits(txt, errs) {
+    const out = []; let bad = 0;
+    str(txt).split('\n').forEach((raw, i) => {
+      const t = raw.trim(); if (!t || t[0] === '#') return;
+      const m = /^(.*?[^\s:：])(?:\s*[:：]\s*|\s+)(\d{1,3})\s*(?:安|A|a)?$/.exec(t);
+      if (!m) { bad++; if (bad <= 2) errs.push({ field: 'circuits', msg: '回路第 ' + (i + 1) + ' 行「' + t.slice(0, 16) + '」看不懂：写成「名字 额定电流」，如「厨房 16」' }); return; }
+      const name = m[1].trim(), a = parseInt(m[2], 10);
+      if (SEP.test(name)) { errs.push({ field: 'circuits', msg: '回路名「' + name.slice(0, 12) + '」里不要带空格或逗号' }); return; }
+      if (name.length > 8) { errs.push({ field: 'circuits', msg: '回路名「' + name.slice(0, 8) + '…」太长了，8 个字以内' }); return; }
+      if (a < 1 || a > 100) { errs.push({ field: 'circuits', msg: '「' + name + '」额定电流在 1–100 安之间' }); return; }
+      if (out.some((c) => c.name === name)) { errs.push({ field: 'circuits', msg: '回路「' + name + '」写了两遍' }); return; }
+      out.push({ name, a });
+    });
+    if (bad > 2) errs.push({ field: 'circuits', msg: '回路还有 ' + (bad - 2) + ' 行看不懂' });
+    if (!errs.some((e) => e.field === 'circuits')) {
+      if (!out.length) errs.push({ field: 'circuits', msg: '至少写 1 路，如「厨房 16」' });
+      else if (out.length > MAX_CIR) errs.push({ field: 'circuits', msg: '最多 ' + MAX_CIR + ' 路，现在有 ' + out.length + ' 路' });
+    }
+    return out;
+  }
+  function parseTime(t) {
+    const m = /^(\d{1,2})[:：](\d{2})$/.exec(t);
+    if (!m) return null;
+    const h = +m[1], mi = +m[2];
+    return h < 24 && mi < 60 ? h * 60 + mi : null;
+  }
+  const num = (t, re) => { const m = re.exec(t); return m ? parseInt(m[1], 10) : null; };
+  function parseDevices(txt, cir, errs) {
+    const out = []; let bad = 0;
+    const idx = {}; cir.forEach((c, j) => { idx[c.name] = j; });
+    const cirOk = !errs.some((e) => e.field === 'circuits');
+    str(txt).split('\n').forEach((raw, i) => {
+      const t = raw.trim(); if (!t || t[0] === '#') return;
+      const say = (m) => { bad++; if (bad <= 3) errs.push({ field: 'devices', msg: m }); };
+      const p = t.split(SEP).filter(Boolean);
+      if (p.length < 5 || p.length > 6) return say('电器第 ' + (i + 1) + ' 行「' + t.slice(0, 18) + '」要写「名字 瓦数 回路 几点开 开几分钟 最多晚几分钟」，最后一项可省（省了就是不能晚）');
+      const name = p[0];
+      if (name.length > 8) return say('电器名「' + name.slice(0, 8) + '…」太长了，8 个字以内');
+      if (out.some((d) => d.name === name)) return say('电器「' + name + '」重复了，同名的加个字区分（如「电暖器2」）');
+      const w = num(p[1], /^(\d{1,5})(?:瓦|W|w)?$/);
+      if (w == null || w < 1 || w > 10000) return say('「' + name + '」的瓦数写 1–10000 的整数，如「2100」');
+      if (cirOk && !(p[2] in idx)) return say('「' + name + '」接的「' + p[2].slice(0, 8) + '」不在回路列表里');
+      const s0 = parseTime(p[3]);
+      if (s0 == null) return say('「' + name + '」几点开要写成「18:05」这样');
+      const dur = num(p[4], /^(\d{1,3})(?:分钟|分|min)?$/);
+      if (dur == null || dur < 1 || dur > MAX_DUR) return say('「' + name + '」开几分钟写 1–' + MAX_DUR + ' 的整数');
+      const sl = p.length === 6 ? num(p[5], /^(?:晚|可晚)?(\d{1,3})(?:分钟|分|min)?$/) : 0;
+      if (sl == null || sl > MAX_SLACK) return say('「' + name + '」最多晚几分钟写 0–' + MAX_SLACK + ' 的整数');
+      if (s0 + dur + sl > 1440) return say('「' + name + '」' + hm(s0) + ' 开、' + dur + ' 分钟、最多晚 ' + sl + ' 分钟会跨过半夜，这页只排一天之内');
+      if (cirOk) out.push({ name, w, c: idx[p[2]], r: s0, p: dur, sl, raw: t });
+    });
+    if (bad > 3) errs.push({ field: 'devices', msg: '电器还有 ' + (bad - 3) + ' 行有问题' });
+    if (!errs.some((e) => e.field === 'devices') && cirOk) {
+      if (!out.length) errs.push({ field: 'devices', msg: '电器列表是空的，至少写 1 样' });
+      else if (out.length > MAX_DEV) errs.push({ field: 'devices', msg: '最多 ' + MAX_DEV + ' 样电器，现在有 ' + out.length + ' 样' });
+      else if (out.filter((d) => d.sl > 0).length > MAX_MOVE) errs.push({ field: 'devices', msg: '能往后挪的电器最多 ' + MAX_MOVE + ' 样（再多就算不过来了），现在有 ' + out.filter((d) => d.sl > 0).length + ' 样；不能挪的把最后一项写 0' });
+    }
+    return out;
+  }
+  function parse(s) {
+    s = s || {};
+    const errs = [];
+    const V = intField(s, 'volt', 100, 250, '电压', ' 伏', errs);
+    const mg = intField(s, 'margin', 50, 100, '按额定的百分之几算上限', '%', errs);
+    const main = intField(s, 'main', 0, 200, '总闸额定电流', ' 安（0 = 不管总闸）', errs, true);
+    const cir = parseCircuits(s.circuits, errs);
+    const dev = parseDevices(s.devices, cir, errs);
+    return { errs, P: { V, mg, main, cir, dev } };
+  }
+
+  /* —— 负荷与超限 —— */
+  /* 上限（整数口径）：Σ瓦 × 100 ≤ 额定安 × 电压 × 百分比。lim 存「额定安×电压×百分比」，负荷存「Σ瓦×100」 */
+  function limits(P) { return { c: P.cir.map((c) => c.a * P.V * P.mg), m: P.main ? P.main * P.V * P.mg : Infinity }; }
+  function span(P, starts) {
+    let t0 = Infinity, t1 = -Infinity;
+    P.dev.forEach((d, i) => { t0 = Math.min(t0, d.r, starts[i]); t1 = Math.max(t1, starts[i] + d.p, d.r + d.p); });
+    return [t0, t1];
+  }
+  /* 逐分钟负荷：load[c][t] 为瓦数；minute t 代表 [t, t+1) */
+  function loads(P, starts) {
+    const [t0, t1] = span(P, starts), n = t1 - t0;
+    const L = P.cir.map(() => new Array(n).fill(0)), T = new Array(n).fill(0);
+    P.dev.forEach((d, i) => { for (let t = starts[i]; t < starts[i] + d.p; t++) { L[d.c][t - t0] += d.w; T[t - t0] += d.w; } });
+    return { t0, t1, L, T };
+  }
+  /* 超限时段：每一路与总闸，连续超的分钟合成一段 */
+  function overs(P, starts) {
+    const lim = limits(P), Ld = loads(P, starts), out = [];
+    const scan = (arr, cap, who) => {
+      let a = -1, pk = 0;
+      for (let k = 0; k <= arr.length; k++) {
+        const ov = k < arr.length && arr[k] * 100 > cap;
+        if (ov) { if (a < 0) { a = k; pk = 0; } pk = Math.max(pk, arr[k]); }
+        else if (a >= 0) { out.push({ who, from: Ld.t0 + a, to: Ld.t0 + k, peak: pk, on: onAt(P, starts, Ld.t0 + a, who) }); a = -1; }
+      }
+    };
+    P.cir.forEach((c, j) => scan(Ld.L[j], lim.c[j], j));
+    if (P.main) scan(Ld.T, lim.m, -1);
+    out.sort((x, y) => x.from - y.from || x.who - y.who);
+    return out;
+  }
+  function onAt(P, starts, t, who) { return P.dev.map((d, i) => i).filter((i) => starts[i] <= t && t < starts[i] + P.dev[i].p && (who < 0 || P.dev[i].c === who)); }
+  function peaks(P, starts) {
+    const Ld = loads(P, starts);
+    const one = (arr) => { let k = 0; arr.forEach((v, i) => { if (v > arr[k]) k = i; }); return { w: arr[k] || 0, t: Ld.t0 + k }; };
+    return { c: Ld.L.map(one), m: one(Ld.T) };
+  }
+  function summarize(P, starts, kind) {
+    const wait = P.dev.map((d, i) => starts[i] - d.r);
+    const late = P.dev.map((d, i) => i).filter((i) => wait[i] > P.dev[i].sl);
+    const ov = overs(P, starts);
+    return { kind, starts, wait, sum: wait.reduce((a, b) => a + b, 0), moved: wait.filter((w) => w > 0).length, late, ov, ok: !ov.length && !late.length, pk: peaks(P, starts) };
+  }
+
+  /* 某一样电器在已放好的那些之上，从 lo 起最早能开的时刻（不超过 hi），放不下返回 -1。
+   * L：每路逐分钟瓦数（绝对分钟下标），T：总负荷 */
+  function earliest(P, lim, L, T, d, lo, hi) {
+    let t = lo;
+    while (t <= hi) {
+      let bad = -1;
+      for (let u = t; u < t + d.p; u++) {
+        if ((L[d.c][u] + d.w) * 100 > lim.c[d.c] || (T[u] + d.w) * 100 > lim.m) { bad = u; }
+      }
+      if (bad < 0) return t;
+      t = bad + 1;
+    }
+    return -1;
+  }
+  const mk = (P) => ({ L: P.cir.map(() => new Array(1440 + MAX_DUR + MAX_SLACK + 2).fill(0)), T: new Array(1440 + MAX_DUR + MAX_SLACK + 2).fill(0) });
+  function put(G, d, t, sgn) { for (let u = t; u < t + d.p; u++) { G.L[d.c][u] += sgn * d.w; G.T[u] += sgn * d.w; } }
+
+  /* ② 先来先开：按想开时刻排队，到点能开就开，否则等到能开（不设上限，最晚到一天结束） */
+  function fcfs(P) {
+    const lim = limits(P), G = mk(P), starts = new Array(P.dev.length);
+    const order = P.dev.map((d, i) => i).sort((a, b) => P.dev[a].r - P.dev[b].r || a - b);
+    for (const i of order) {
+      const d = P.dev[i];
+      let t = earliest(P, lim, G.L, G.T, d, d.r, 1440 + MAX_SLACK);
+      if (t < 0) t = d.r; /* 单独一样就超这一路：放不下，只能照原时刻开（会超） */
+      starts[i] = t; put(G, d, t, 1);
+    }
+    return summarize(P, starts, 'fcfs');
+  }
+
+  /* ③ 最少等待：对顺序做深度搜索，每步只接受开始时刻不早于上一步的（按开始时刻排好的顺序足以生成某个最优开法），
+   * 目标 = 总等待 × 100 + 等待件数（件数 ≤ 12 < 100，不会与分钟数抵换） */
+  function optimal(P) {
+    const lim = limits(P), G = mk(P), n = P.dev.length;
+    const used = new Array(n).fill(false), cur = new Array(n).fill(0);
+    let best = Infinity, bestS = null, nodes = 0;
+    /* 不能晚的（最多晚 0 分钟）只能照原时刻开，先放进去；左移论证对它们同样成立（它们在任何可行开法里位置都一样） */
+    if (P.dev.some((d) => d.w * 100 > lim.c[d.c] || d.w * 100 > lim.m)) return { kind: 'best', feasible: false, nodes: 0, alone: true };
+    let fixedOk = true, nFix = 0;
+    P.dev.forEach((d, i) => {
+      if (d.sl > 0) return;
+      if (earliest(P, lim, G.L, G.T, d, d.r, d.r) !== d.r) fixedOk = false;
+      used[i] = true; cur[i] = d.r; put(G, d, d.r, 1); nFix++;
+    });
+    if (!fixedOk) return { kind: 'best', feasible: false, nodes: 0, fixedClash: true };
+    function dfs(k, last, cost) {
+      if (cost >= best) return;
+      if (k === n) { best = cost; bestS = cur.slice(); return; }
+      for (let i = 0; i < n; i++) {
+        if (used[i]) continue;
+        const d = P.dev[i];
+        const lo = Math.max(d.r, last), hi = d.r + d.sl;
+        if (lo > hi) continue;
+        nodes++;
+        const t = earliest(P, lim, G.L, G.T, d, lo, hi);
+        if (t < 0) continue;
+        const c2 = cost + (t - d.r) * 100 + (t > d.r ? 1 : 0);
+        if (c2 >= best) continue;
+        used[i] = true; cur[i] = t; put(G, d, t, 1);
+        dfs(k + 1, t, c2);
+        put(G, d, t, -1); used[i] = false;
+      }
+    }
+    dfs(nFix, 0, 0);
+    if (!bestS) return { kind: 'best', feasible: false, nodes };
+    const S = summarize(P, bestS, 'best');
+    S.feasible = true; S.cost = best; S.nodes = nodes;
+    return S;
+  }
+  const scoreOf = (S) => S.sum * 100 + S.moved;
+
+  function calculate(s) {
+    const q = parse(s);
+    if (q.errs.length) return { ok: false, errors: q.errs };
+    const P = q.P;
+    const plan = summarize(P, P.dev.map((d) => d.r), 'plan');
+    const ff = fcfs(P);
+    const best = optimal(P);
+    const lim = limits(P);
+    /* 单独一样就超这一路 / 总闸：怎么挪都没用 */
+    const alone = P.dev.map((d, i) => i).filter((i) => P.dev[i].w * 100 > lim.c[P.dev[i].c] || P.dev[i].w * 100 > lim.m);
+    const R = { ok: true, P, lim, plan, ff, best, alone };
+    R.headline = headline(R); R.facts = facts(R);
+    return R;
+  }
+
+  const limW = (R, j) => (j < 0 ? R.lim.m : R.lim.c[j]) / 100;
+  const whoName = (R, j) => (j < 0 ? '总闸' : '「' + R.P.cir[j].name + '」这一路');
+  const devNames = (R, L) => L.map((i) => R.P.dev[i].name).join('+');
+  function ovText(R, o) {
+    const V = R.P.V;
+    return hm(o.from) + ' 起' + whoName(R, o.who) + '到 ' + amp(o.peak, V) + ' 安（' + group(o.peak) + ' 瓦），上限 ' + amp(limW(R, o.who), V) + ' 安；那一分钟开着 ' + devNames(R, o.on);
+  }
+  function waitList(R, S) { return R.P.dev.map((d, i) => i).filter((i) => S.wait[i] > 0).map((i) => R.P.dev[i].name + ' 晚 ' + S.wait[i] + ' 分钟（' + hm(S.starts[i]) + ' 开）'); }
+  function headline(R) {
+    const P = R.P, pl = R.plan, b = R.best;
+    let h = P.dev.length + ' 样电器、' + P.cir.length + ' 路' + (P.main ? '、总闸 ' + P.main + ' 安' : '') + '，按额定的 ' + P.mg + '% 算上限。';
+    if (!pl.ov.length) return h + '照原计划开，任何一分钟都没超，不用挪。';
+    h += '照原计划开，' + ovText(R, pl.ov[0]) + '。';
+    if (!b.feasible) return h + '在每样「最多晚几分钟」之内怎么挪都躲不开超载' + (R.alone.length ? '：' + devNames(R, R.alone).replace(/\+/g, '、') + ' 单独开就超' : '') + '，得换一路接、放宽时间或者别同时开。';
+    return h + '最少等待的开法：' + waitList(R, b).join('，') + '，一共等 ' + b.sum + ' 分钟，全程不超。';
+  }
+  function facts(R) {
+    const F = [], P = R.P, V = P.V;
+    F.push('上限怎么来的：' + P.cir.map((c, j) => c.name + ' ' + c.a + ' 安 × ' + V + ' 伏' + (P.mg < 100 ? ' × ' + P.mg + '%' : '') + ' = ' + group(R.lim.c[j] / 100) + ' 瓦').join('；') + (P.main ? '；总闸 ' + P.main + ' 安 → ' + group(R.lim.m / 100) + ' 瓦' : '') + '。同一路上同时开着的瓦数加起来超过它就算超。');
+    if (R.plan.ov.length > 1) F.push('照原计划一共超 ' + R.plan.ov.length + ' 段：' + R.plan.ov.map((o) => whoName(R, o.who).replace(/这一路$/, '') + ' ' + hm(o.from) + '–' + hm(o.to) + '（最高 ' + amp(o.peak, V) + ' 安）').join('；') + '。');
+    const ff = R.ff;
+    if (R.plan.ov.length) {
+      if (!ff.ov.length && !ff.late.length) F.push('先来先开（到点能开就开，开了会超就等）：' + (ff.sum ? waitList(R, ff).join('，') + '，一共等 ' + ff.sum + ' 分钟' : '不用等') + (R.best.feasible && ff.sum > R.best.sum ? '，比最少等待多等 ' + (ff.sum - R.best.sum) + ' 分钟。' : '，和最少等待一样。'));
+      else if (!ff.ov.length) F.push('先来先开（到点能开就开，开了会超就等）：' + waitList(R, ff).join('，') + '，一共等 ' + ff.sum + ' 分钟；其中 ' + ff.late.map((i) => P.dev[i].name + ' 要等 ' + ff.wait[i] + ' 分钟，超过它最多能晚的 ' + P.dev[i].sl + ' 分钟').join('、') + '。');
+      else F.push('先来先开也躲不开：' + ovText(R, ff.ov[0]) + '（单独开就超的电器只能照原时刻开）。');
+    }
+    if (R.best.feasible && R.best.sum) {
+      const pk = R.best.pk, pp = R.plan.pk;
+      F.push('最少等待之后各路最高：' + P.cir.map((c, j) => c.name + ' ' + amp(pp.c[j].w, V) + ' → ' + amp(pk.c[j].w, V) + ' 安').join('，') + (P.main ? '，总闸 ' + amp(pp.m.w, V) + ' → ' + amp(pk.m.w, V) + ' 安' : '') + '（前面是照原计划的最高值）。');
+    }
+    if (R.alone.length) F.push(devNames(R, R.alone).replace(/\+/g, '、') + ' 单独开就超过它那一路或总闸的上限，挪时间没用。');
+    F.push('电流按「瓦数 ÷ ' + V + ' 伏」算，是铭牌功率的估算：电机类（空调、微波炉、洗衣机）实际电流会因功率因数和启动冲击更大，电磁炉、空调变频时又会更小。空开稍微超一点不会立刻跳，超多少、多久跳要看空开的脱扣曲线，这页不预测几分钟跳，只把「超额定」当成要避开的线。');
+    return F;
+  }
+
+  /* —— 建议：改一处，用同一个 calculate 重算 —— */
+  function norm(s) { const o = {}; FIELDS.forEach((k) => { o[k] = str(s[k]); }); return o; }
+  function devLine(d, P, over) { const o = Object.assign({ c: d.c, sl: d.sl }, over || {}); return d.name + ' ' + d.w + ' ' + P.cir[o.c].name + ' ' + hm(d.r) + ' ' + d.p + ' ' + o.sl; }
+  function withDev(s, P, i, over) { return Object.assign(norm(s), { devices: P.dev.map((d, k) => devLine(d, P, k === i ? over : null)).join('\n') }); }
+  /* 方案好坏：可行优先，再比总等待×100+件数；不可行时比原计划超载分钟数 */
+  function grade(R) { if (R.best.feasible) return scoreOf(R.best); return 1e9 + R.plan.ov.reduce((t, o) => t + (o.to - o.from), 0); }
+  function suggestions(s, R) {
+    if (!R || !R.ok) return [];
+    const P = R.P, out = [], g0 = grade(R);
+    if (!R.plan.ov.length) return out;
+    const desc = (R2) => R2.best.feasible ? (R.best.feasible ? '总等待 ' + R.best.sum + ' → ' + R2.best.sum + ' 分钟' : '变成挪得开：总等待 ' + R2.best.sum + ' 分钟') + (R2.plan.ov.length ? '' : '，而且照原计划就不超') : '还是挪不开';
+    /* 换一路接 */
+    let mv = null;
+    P.dev.forEach((d, i) => P.cir.forEach((c, j) => {
+      if (j === d.c) return;
+      const st = withDev(s, P, i, { c: j }), R2 = calculate(st); if (!R2.ok) return;
+      if (!R2.best.feasible) return; /* 只建议真能挪开或少等的改法 */
+      const v = grade(R2);
+      if (v < g0 && (!mv || v < mv.v)) mv = { st, v, text: '把' + d.name + '从「' + P.cir[d.c].name + '」换到「' + c.name + '」那一路的插座：' + desc(R2) };
+    }));
+    if (mv) out.push({ text: mv.text, state: mv.st, value: mv.v });
+    /* 挪不开时：放宽一样电器最多能晚的时间（5 分钟一档） */
+    if (!R.best.feasible) {
+      let rx = null;
+      P.dev.forEach((d, i) => {
+        for (let sl = Math.ceil((d.sl + 1) / 5) * 5; sl <= MAX_SLACK; sl += 5) {
+          if (d.r + d.p + sl > 1440) break;
+          if (d.sl === 0 && P.dev.filter((x) => x.sl > 0).length >= MAX_MOVE) break;
+          const st = withDev(s, P, i, { sl }), R2 = calculate(st); if (!R2.ok) break;
+          if (R2.best.feasible) { const v = (sl - d.sl) * 1e6 + grade(R2); if (!rx || v < rx.v) rx = { st, v, g: grade(R2), text: '要是' + d.name + '最多能晚 ' + sl + ' 分钟（现在 ' + d.sl + '）：' + desc(R2) }; break; }
+        }
+      });
+      if (rx) out.push({ text: rx.text, state: rx.st, value: rx.g });
+    }
+    return out;
+  }
+
+  /* —— 展示与导出 —— */
+  function head() { return ['电器', '瓦数', '回路', '想几点开', '开多久', '最多晚', '先来先开', '最少等待']; }
+  function cell(R, S, i) { if (S.kind === 'best' && !R.best.feasible) return '挪不开'; const w = S.wait[i]; return hm(S.starts[i]) + (w ? '（晚 ' + w + '）' : ''); }
+  function tableRows(R) {
+    return R.P.dev.map((d, i) => [d.name, d.w + ' 瓦', R.P.cir[d.c].name, hm(d.r), d.p + ' 分钟', d.sl + ' 分钟', cell(R, R.ff, i), cell(R, R.best, i)]);
+  }
+  function csvCell(x) { x = String(x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
+  function toCSV(R, stamp) {
+    const meta = '# 16安扛几样 导出于 ' + stamp + '；' + R.P.V + ' 伏，按额定 ' + R.P.mg + '% 算上限' + (R.P.main ? '，总闸 ' + R.P.main + ' 安' : '') + '（默认为虚构示例）';
+    return '\ufeff' + [meta].concat([head()].concat(tableRows(R)).map((r) => r.map(csvCell).join(','))).join('\n') + '\n';
+  }
+  function toMD(R, stamp, sgs) {
+    const L = ['# 16安扛几样', '', '导出于 ' + stamp + '。默认数据是虚构示例。', '', '**' + R.headline + '**', ''];
+    R.facts.forEach((f) => L.push('- ' + f));
+    L.push('', '| ' + head().join(' | ') + ' |', '|' + head().map(() => '---').join('|') + '|');
+    tableRows(R).forEach((r) => L.push('| ' + r.join(' | ') + ' |'));
+    if (sgs && sgs.length) { L.push('', '## 改一处试试'); sgs.forEach((x) => L.push('- ' + x.text)); }
+    L.push('', '算法：最少等待 = 在每样电器「最多晚几分钟」之内，让每一分钟每一路和总闸的瓦数都不超上限，总等待分钟最少（并列时等的件数最少），按开始时刻顺序做带剪枝的完整搜索，是精确最优。电流按瓦数 ÷ 电压估算。');
+    return L.join('\n') + '\n';
+  }
+  function toJSON(s, R, stamp) {
+    const o = { app: '16安扛几样', exported_at: stamp, input: norm(s) };
+    if (R && R.ok) o.result = { headline: R.headline, plan_overs: R.plan.ov.map((x) => ({ who: x.who < 0 ? '总闸' : R.P.cir[x.who].name, from: hm(x.from), to: hm(x.to), peak_w: x.peak })), fcfs: R.P.dev.map((d, i) => ({ name: d.name, start: hm(R.ff.starts[i]), wait: R.ff.wait[i] })), best: R.best.feasible ? { total_wait: R.best.sum, starts: R.P.dev.map((d, i) => ({ name: d.name, start: hm(R.best.starts[i]), wait: R.best.wait[i] })) } : null };
+    return JSON.stringify(o, null, 2);
+  }
+
+  const API = { DEFAULT, PRESETS, FIELDS, MAX_DEV, MAX_MOVE, MAX_SLACK, MAX_CIR, parse, limits, loads, overs, peaks, summarize, fcfs, optimal, scoreOf, calculate, suggestions, tableRows, head, toCSV, toMD, toJSON, hm, amp, group };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.AppCore = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* 16安扛几样 · 界面层 */
+(function () {
+  'use strict';
+  const C = window.AppCore;
+  const KEY = 'sixteen-amps:v1';
+  const NAME = '16安扛几样';
+  const FIELDS = C.FIELDS;
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const MODES = [['plan', '照原计划'], ['ff', '先来先开'], ['best', '最少等待']];
+  const COL = ['#4f6d8a', '#8a6d4f', '#5f8a4f', '#7a4f8a', '#4f8a85', '#8a4f5c'];
+  let state = copy(C.DEFAULT);
+  let last = null, lastSg = [], mode = 'best';
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ } }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      const out = {};
+      for (const k of FIELDS) { const v = o[k]; if (v != null && typeof v === 'object') return null; out[k] = v == null ? '' : String(v).slice(0, 6000); }
+      return out;
+    } catch (e) { return null; }
+  }
+  function fill() { FIELDS.forEach((k) => { $(k).value = state[k]; }); }
+  /* 当前要画的开法；最少等待挪不开时画照原计划 */
+  function sched(R, m) { return m === 'best' && !R.best.feasible ? null : R[m]; }
+
+  function cmpHtml(R) {
+    const pl = R.plan, ff = R.ff, b = R.best;
+    const pk = Math.max(...pl.ov.map((o) => o.peak * 100 / (o.who < 0 ? R.lim.m : R.lim.c[o.who]) * 100), 0);
+    const cards = [
+      ['plan', '照原计划', '谁都不等', pl.ov.length ? '超 ' + pl.ov.length + ' 段' : '不超', pl.ov.length ? 'r' : 'g', pl.ov.length ? '第一段 ' + C.hm(pl.ov[0].from) + ' 起，最多到上限的 ' + Math.round(pk) + '%' : '任何一分钟都在上限以内'],
+      ['ff', '先来先开', '到点能开就开，会超就等', ff.ov.length ? '还超 ' + ff.ov.length + ' 段' : '等 ' + ff.sum + ' 分钟', ff.ov.length || ff.late.length ? 'r' : 'g', ff.ov.length ? '有电器单独开就超' : ff.late.length ? ff.late.map((i) => R.P.dev[i].name).join('、') + ' 等得比它能晚的还久' : ff.moved + ' 样晚开，都在能晚的范围内'],
+      ['best', '最少等待', '每样只在能晚的范围内挪', b.feasible ? '等 ' + b.sum + ' 分钟' : '挪不开', b.feasible ? 'g' : 'r', b.feasible ? (b.moved ? b.moved + ' 样晚开，全程不超' : '不用挪') : '能晚的时间不够，或有电器单独就超'],
+    ];
+    return cards.map(([k, t, sub, n, cls, foot]) => '<div class="' + (k === mode ? 'on' : '') + '" data-m="' + k + '"><h3>' + t + '</h3><p>' + sub + '</p><div class="n ' + cls + '">' + esc(n) + '</div><p>' + esc(foot) + '</p></div>').join('');
+  }
+  function tabsHtml(R) { return MODES.map(([k, t]) => '<button type="button" class="ghost' + (k === mode ? ' on' : '') + '" data-tab="' + k + '"' + (k === 'best' && !R.best.feasible ? ' title="挪不开，画的是照原计划"' : '') + '>' + t + (k === 'best' && !R.best.feasible ? '（挪不开）' : '') + '</button>').join(''); }
+
+  /* —— 按分钟的图（SVG） —— */
+  function range(R) {
+    let a = Infinity, b = -Infinity;
+    for (const S of [R.plan, R.ff, R.best]) { if (!S.starts) continue; R.P.dev.forEach((d, i) => { a = Math.min(a, S.starts[i]); b = Math.max(b, S.starts[i] + d.p); }); }
+    a = Math.floor(a / 10) * 10; b = Math.ceil(b / 10) * 10;
+    return [a, Math.max(b, a + 10)];
+  }
+  function chartSvg(R) {
+    const S = sched(R, mode) || R.plan, P = R.P, [t0, t1] = range(R);
+    const W = 960, L = 96, Rt = 16, w = W - L - Rt, x = (t) => L + (t - t0) / (t1 - t0) * w;
+    const laneH = 16, devH = P.dev.length * laneH + 8;
+    const blocks = P.cir.map((c, j) => ({ name: c.name, lim: R.lim.c[j] / 100, j })).concat(P.main ? [{ name: '总闸', lim: R.lim.m / 100, j: -1 }] : []);
+    const bh = 70, gap = 14, top = 22;
+    const H = top + devH + gap + blocks.length * (bh + gap) + 20;
+    const Ld = C.loads(P, S.starts);
+    let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="12">';
+    /* 时间刻度 */
+    const step = (t1 - t0) > 240 ? 60 : (t1 - t0) > 120 ? 30 : 10;
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) g += '<line x1="' + x(t) + '" x2="' + x(t) + '" y1="' + (top - 4) + '" y2="' + (H - 18) + '" stroke="#ebe7dc"/><text x="' + x(t) + '" y="' + (top - 8) + '" text-anchor="middle" fill="#777">' + C.hm(t) + '</text>';
+    /* 电器条 */
+    P.dev.forEach((d, i) => {
+      const y = top + i * laneH + 2, wt = S.wait[i];
+      g += '<text x="' + (L - 6) + '" y="' + (y + 11) + '" text-anchor="end" fill="#333">' + esc(d.name.length > 6 ? d.name.slice(0, 6) + '…' : d.name) + '</text>';
+      if (wt > 0) g += '<rect x="' + x(d.r) + '" y="' + (y + 5) + '" width="' + Math.max(1, x(S.starts[i]) - x(d.r)) + '" height="3" fill="#d89a3a"/>';
+      g += '<rect x="' + x(S.starts[i]) + '" y="' + y + '" width="' + Math.max(2, x(S.starts[i] + d.p) - x(S.starts[i])) + '" height="' + (laneH - 4) + '" rx="2" fill="' + COL[d.c % COL.length] + '"' + (S.late && S.late.includes(i) ? ' stroke="#b3261e" stroke-width="2"' : '') + '/>';
+    });
+    /* 每一路的用电 */
+    blocks.forEach((b, n) => {
+      const y0 = top + devH + gap + n * (bh + gap), arr = b.j < 0 ? Ld.T : Ld.L[b.j];
+      const vmax = Math.max(b.lim * 1.25, ...arr) || 1, yv = (v) => y0 + bh - v / vmax * bh;
+      g += '<rect x="' + L + '" y="' + y0 + '" width="' + w + '" height="' + bh + '" fill="#faf8f2" stroke="#e2ddd0"/>';
+      let pth = 'M' + x(Ld.t0) + ' ' + yv(0);
+      arr.forEach((v, k) => { pth += 'L' + x(Ld.t0 + k) + ' ' + yv(v) + 'L' + x(Ld.t0 + k + 1) + ' ' + yv(v); });
+      pth += 'L' + x(Ld.t1) + ' ' + yv(0) + 'Z';
+      g += '<path d="' + pth + '" fill="' + (b.j < 0 ? '#9a9486' : '#b8b2a3') + '"/>';
+      arr.forEach((v, k) => { if (v > b.lim) g += '<rect x="' + x(Ld.t0 + k) + '" y="' + yv(v) + '" width="' + (x(Ld.t0 + k + 1) - x(Ld.t0 + k)) + '" height="' + (yv(b.lim) - yv(v)) + '" fill="#c0392b"/>'; });
+      g += '<line x1="' + L + '" x2="' + (L + w) + '" y1="' + yv(b.lim) + '" y2="' + yv(b.lim) + '" stroke="#b3261e" stroke-dasharray="5 4" stroke-width="1.5"/>';
+      const pk = Math.max(...arr);
+      g += '<text x="' + (L - 6) + '" y="' + (y0 + 16) + '" text-anchor="end" fill="#222" font-weight="600">' + esc(b.name.length > 6 ? b.name.slice(0, 6) + '…' : b.name) + '</text>';
+      g += '<text x="' + (L - 6) + '" y="' + (y0 + 32) + '" text-anchor="end" fill="#777">上限 ' + C.amp(b.lim, P.V) + 'A</text>';
+      g += '<text x="' + (L - 6) + '" y="' + (y0 + 48) + '" text-anchor="end" fill="' + (pk > b.lim ? '#b3261e' : '#2f6b3a') + '">最高 ' + C.amp(pk, P.V) + 'A</text>';
+    });
+    return g + '</svg>';
+  }
+  function table(R) {
+    let h = '<tr>' + C.head().map((x) => '<th>' + esc(x) + '</th>').join('') + '</tr>';
+    C.tableRows(R).forEach((row, i) => {
+      h += '<tr>' + row.map((c, j) => {
+        const cls = j === 6 ? (R.ff.late.includes(i) ? 'late' : R.ff.wait[i] ? 'moved' : '') : j === 7 && R.best.feasible && R.best.wait[i] ? 'moved' : '';
+        return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(c) + '</td>';
+      }).join('') + '</tr>';
+    });
+    return h;
+  }
+  function showErrors(errs) {
+    const e = $('error');
+    FIELDS.forEach((k) => $(k).classList.toggle('bad', errs.some((x) => x.field === k)));
+    if (!errs.length) { e.style.display = 'none'; e.textContent = ''; return; }
+    e.style.display = 'block';
+    e.textContent = errs.slice(0, 4).map((x) => x.msg).join('；') + (errs.length > 4 ? '；还有 ' + (errs.length - 4) + ' 处' : '');
+  }
+  function renderView() {
+    if (!last || !last.ok) return;
+    $('cmp').innerHTML = cmpHtml(last);
+    $('tabs').innerHTML = tabsHtml(last);
+    $('chart').innerHTML = chartSvg(last);
+  }
+  function update() {
+    save();
+    const R = C.calculate(state);
+    last = R;
+    if (!R.ok) { showErrors(R.errors); $('out').style.display = 'none'; lastSg = []; return; }
+    showErrors([]);
+    $('out').style.display = '';
+    $('big').textContent = R.headline;
+    $('big').className = !R.plan.ov.length || R.best.feasible ? 'ok' : 'no';
+    $('facts').innerHTML = R.facts.map((f) => '<li>' + esc(f) + '</li>').join('');
+    $('tbl').innerHTML = table(R);
+    renderView();
+    lastSg = C.suggestions(state, R);
+    $('sugCard').style.display = lastSg.length ? '' : 'none';
+    $('sugs').innerHTML = lastSg.map((s, i) => '<div class="sug"><span>' + esc(s.text) + '</span><button type="button" data-sg="' + i + '">照这样改</button></div>').join('');
+  }
+
+  /* —— 导出 —— */
+  function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function dl(name, blob) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function wrap(ctx, text, maxW, maxLines) {
+    const out = []; let line = '', cut = false;
+    for (const ch of String(text)) {
+      if (ctx.measureText(line + ch).width > maxW && line) {
+        if (out.length + 1 === maxLines) { cut = true; line += ch; break; }
+        let carry = ch;
+        const tail = /[0-9][0-9.,:%]*$|.$/u.exec(line)[0];
+        if ((/[0-9.,:%]/.test(ch) || /[、，。：；）」！？,.)]/.test(ch)) && tail.length < line.length && (/[0-9]/.test(tail) || !/[0-9.,:%]/.test(ch))) { carry = tail + ch; line = line.slice(0, -tail.length); }
+        const op = /[（「(]$/.exec(line); if (op) { line = line.slice(0, -1); carry = op[0] + carry; }
+        out.push(line.replace(/\s+$/, '')); line = carry.replace(/^\s+/, '');
+      } else line += ch;
+    }
+    if (cut) { let l = line; while (l && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); out.push(l + '…'); }
+    else if (line) out.push(line);
+    return out;
+  }
+  function card(R) {
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), P = R.P;
+    const F = '"PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = '#f1efe9'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#222'; g.font = '700 54px ' + F; g.fillText(NAME, 64, 112);
+    g.fillStyle = '#555'; g.font = '26px ' + F;
+    g.fillText(P.dev.length + ' 样电器 · ' + P.cir.length + ' 路' + (P.main ? ' · 总闸 ' + P.main + ' 安' : '') + ' · ' + P.V + ' 伏 · 上限按额定 ' + P.mg + '%', 64, 158);
+    /* 三栏 */
+    let y = 196; const cw = (W - 128 - 40) / 3;
+    const pl = R.plan, ff = R.ff, b = R.best;
+    [['照原计划', pl.ov.length ? '超 ' + pl.ov.length + ' 段' : '不超', !pl.ov.length, pl.ov.length ? C.hm(pl.ov[0].from) + ' 起超' : '一直在上限内'],
+      ['先来先开', ff.ov.length ? '还超' : '等 ' + ff.sum + ' 分', !ff.ov.length && !ff.late.length, ff.ov.length ? '单独就超' : ff.late.length ? ff.late.length + ' 样等太久' : ff.moved + ' 样晚开'],
+      ['最少等待', b.feasible ? '等 ' + b.sum + ' 分' : '挪不开', b.feasible, b.feasible ? b.moved + ' 样晚开，不超' : '时间不够挪']].forEach(([t, n, good, foot], k) => {
+      const x = 64 + k * (cw + 20);
+      g.fillStyle = k === 2 ? '#faf8f2' : '#fff'; g.fillRect(x, y, cw, 180);
+      g.strokeStyle = k === 2 ? '#3a3a3a' : '#d8d3c6'; g.lineWidth = k === 2 ? 4 : 2; g.strokeRect(x, y, cw, 180);
+      g.fillStyle = '#222'; g.font = '600 28px ' + F; g.fillText(t, x + 20, y + 44);
+      g.fillStyle = good ? '#2f6b3a' : '#b3261e'; g.font = '700 46px ' + F; g.fillText(wrap(g, n, cw - 40, 1)[0], x + 20, y + 108);
+      g.fillStyle = '#555'; g.font = '22px ' + F; g.fillText(wrap(g, foot, cw - 40, 1)[0], x + 20, y + 154);
+    });
+    y += 220;
+    /* 结论 */
+    g.fillStyle = '#222'; g.font = '26px ' + F;
+    const lines = wrap(g, R.headline.replace(/^[^。]*。/, ''), W - 128, 5);
+    lines.forEach((l, i) => g.fillText(l, 64, y + i * 38));
+    y += lines.length * 38 + 24;
+    /* 小图：所画开法下每一路的用电 */
+    const S = sched(R, 'best') || R.plan, Ld = C.loads(P, S.starts);
+    g.fillStyle = '#555'; g.font = '22px ' + F;
+    g.fillText((S === R.plan ? '照原计划' : '最少等待') + '下每一路的用电（灰）与上限（红虚线），' + C.hm(Ld.t0) + '–' + C.hm(Ld.t1), 64, y); y += 18;
+    const blocks = P.cir.map((c, j) => ({ name: c.name, lim: R.lim.c[j] / 100, arr: Ld.L[j] })).concat(P.main ? [{ name: '总闸', lim: R.lim.m / 100, arr: Ld.T }] : []);
+    const avail = H - 140 - y, bh = Math.min(220, avail / blocks.length - 14), Lx = 300, w = W - 64 - Lx;
+    blocks.forEach((bk, n) => {
+      const y0 = y + n * (bh + 14), vmax = Math.max(bk.lim * 1.25, ...bk.arr) || 1, yv = (v) => y0 + bh - v / vmax * bh, x = (k) => Lx + k / bk.arr.length * w;
+      g.fillStyle = '#faf8f2'; g.fillRect(Lx, y0, w, bh); g.strokeStyle = '#e2ddd0'; g.lineWidth = 1; g.strokeRect(Lx, y0, w, bh);
+      bk.arr.forEach((v, k) => { g.fillStyle = v > bk.lim ? '#c0392b' : '#b8b2a3'; g.fillRect(x(k), yv(v), x(k + 1) - x(k) + 0.5, y0 + bh - yv(v)); });
+      g.strokeStyle = '#b3261e'; g.setLineDash([8, 6]); g.lineWidth = 2; g.beginPath(); g.moveTo(Lx, yv(bk.lim)); g.lineTo(Lx + w, yv(bk.lim)); g.stroke(); g.setLineDash([]);
+      const pk = Math.max(...bk.arr);
+      g.fillStyle = '#222'; g.font = '600 24px ' + F; g.fillText(wrap(g, bk.name, Lx - 84, 1)[0], 64, y0 + 28);
+      g.font = '20px ' + F; g.fillStyle = pk > bk.lim ? '#b3261e' : '#2f6b3a';
+      if (bh >= 50) g.fillText('最高 ' + C.amp(pk, P.V) + ' / ' + C.amp(bk.lim, P.V) + ' 安', 64, y0 + 58);
+    });
+    g.fillStyle = '#777'; g.font = '20px ' + F;
+    wrap(g, '电流按铭牌瓦数 ÷ 电压估算，不含电机启动冲击与功率因数；不预测空开几分钟跳。数据是自己填的，默认例子是虚构的。', W - 128, 2).forEach((l, i) => g.fillText(l, 64, H - 74 + i * 28));
+    return cv;
+  }
+  function bind() {
+    FIELDS.forEach((k) => $(k).addEventListener('input', () => { state[k] = $(k).value; update(); }));
+    $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (!b) return; mode = b.getAttribute('data-tab'); renderView(); });
+    $('cmp').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.getAttribute('data-m'); renderView(); });
+    $('sugs').addEventListener('click', (e) => { const b = e.target.closest('button[data-sg]'); if (!b) return; const s = lastSg[+b.getAttribute('data-sg')]; if (!s) return; state = copy(s.state); fill(); update(); });
+    $('presets').innerHTML = C.PRESETS.map((p, i) => '<button type="button" class="ghost" data-pre="' + i + '">' + esc(p[0]) + '</button>').join('');
+    $('presets').addEventListener('click', (e) => { const b = e.target.closest('button[data-pre]'); if (!b) return; state = copy(C.PRESETS[+b.getAttribute('data-pre')][1]); fill(); update(); });
+    $('reset').addEventListener('click', () => { state = copy(C.DEFAULT); mode = 'best'; fill(); update(); });
+    $('dlPNG').addEventListener('click', () => { if (!last || !last.ok) return; card(last).toBlob((b) => dl(NAME + '-1080x1350.png', b), 'image/png'); });
+    $('dlCSV').addEventListener('click', () => { if (!last || !last.ok) return; dl(NAME + '.csv', new Blob([C.toCSV(last, stamp())], { type: 'text/csv;charset=utf-8' })); });
+    $('dlMD').addEventListener('click', () => { if (!last || !last.ok) return; dl(NAME + '.md', new Blob([C.toMD(last, stamp(), lastSg)], { type: 'text/markdown;charset=utf-8' })); });
+    $('dlJSON').addEventListener('click', () => { dl(NAME + '-备份.json', new Blob([C.toJSON(state, last, stamp())], { type: 'application/json' })); });
+  }
+  window.__ex = { state: () => copy(state), last: () => (last && last.ok ? last.headline : null), DEFAULT: C.DEFAULT, presets: C.PRESETS, mode: () => mode };
+  const saved = load();
+  if (saved) state = saved;
+  fill(); bind(); update();
+})();
+
+  </script>
+</body>
+</html>
